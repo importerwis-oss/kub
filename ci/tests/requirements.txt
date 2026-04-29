@@ -1,0 +1,27 @@
+# Testes
+pytest
+pytest-cov
+
+# Qualidade de código
+flake8
+black
+
+# Data Analytics
+pandas
+numpy
+
+# Visualização (se entrar no projeto)
+matplotlib
+seaborn
+
+# APIs e requisições
+requests
+
+# Cloud AWS (DevOps / Data Engineering)
+boto3
+
+# Variáveis de ambiente (boas práticas DevOps)
+python-dotenv
+
+# Parsing de dados (útil em ingestão)
+jsonschema

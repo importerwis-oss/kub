@@ -1,0 +1,92 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: advanced-alerts
+  namespace: monitoring
+
+spec:
+  groups:
+
+  - name: cost-control
+    rules:
+
+    - alert: NamespaceHighCPUConsumption
+      expr: sum(rate(container_cpu_usage_seconds_total{container!=""}[5m])) by (namespace) > 2
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Namespace consumindo muita CPU
+        description: Consumo acima do esperado
+
+    - alert: NamespaceHighMemoryConsumption
+      expr: sum(container_memory_working_set_bytes{container!=""}) by (namespace) > 2147483648
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: Namespace consumindo muita memória
+        description: Acima de 2GB
+
+  - name: security
+    rules:
+
+    - alert: TooManyContainerRestarts
+      expr: increase(kube_pod_container_status_restarts_total[15m]) > 5
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: Muitos restarts
+        description: Comportamento suspeito ou falha grave
+
+    - alert: UnauthorizedAPIErrors
+      expr: increase(apiserver_request_total{code="401"}[10m]) > 20
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Muitos erros 401
+        description: Tentativas não autorizadas
+
+  - name: performance
+    rules:
+
+    - alert: HighAPILatency
+      expr: histogram_quantile(0.99, sum(rate(apiserver_request_duration_seconds_bucket[5m])) by (le)) > 1
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: API Kubernetes lenta
+        description: Latência acima de 1 segundo
+
+    - alert: DNSLatencyHigh
+      expr: histogram_quantile(0.99, sum(rate(coredns_dns_request_duration_seconds_bucket[5m])) by (le)) > 0.5
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: DNS lento
+        description: CoreDNS demorando respostas
+
+  - name: business
+    rules:
+
+    - alert: WorkerStopped
+      expr: absent(up{job="worker"})
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: Worker parado
+        description: Job de processamento não responde
+
+    - alert: QueueStopped
+      expr: absent(queue_jobs_total)
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Fila sem métricas
+        description: Sistema de filas pode estar parado

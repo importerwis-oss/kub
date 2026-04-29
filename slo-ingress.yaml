@@ -1,0 +1,48 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ingress-slo-rules
+  namespace: monitoring
+spec:
+  groups:
+  - name: ingress-slo
+    rules:
+
+    # 🔥 Taxa de erro (5xx)
+    - alert: HighErrorRate
+      expr: |
+        (
+          sum(rate(nginx_ingress_controller_requests{status=~"5.."}[5m]))
+          /
+          sum(rate(nginx_ingress_controller_requests[5m]))
+        ) > 0.01
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Alta taxa de erro no ingress (>1%)"
+        description: "Erro 5xx acima do limite SLO"
+
+    # ⚡ Latência (p95)
+    - alert: HighLatency
+      expr: |
+        histogram_quantile(0.95,
+          sum(rate(nginx_ingress_controller_request_duration_seconds_bucket[5m])) by (le)
+        ) > 0.3
+      for: 3m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Latência alta p95"
+        description: "p95 acima de 300ms"
+
+    # 📉 Sem tráfego (possível incidente)
+    - alert: NoTraffic
+      expr: |
+        sum(rate(nginx_ingress_controller_requests[5m])) == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: "Sem tráfego no ingress"
+        description: "Possível falha total ou DNS/loadbalancer"

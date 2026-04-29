@@ -1,0 +1,107 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: enterprise-alerts
+  namespace: monitoring
+
+spec:
+  groups:
+
+  - name: infrastructure
+    rules:
+
+    - alert: HighCPUUsage
+      expr: 100 - (avg by(instance)(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+      for: 2m
+      labels:
+        severity: warning
+      annotations:
+        summary: CPU Alta
+        description: Uso acima de 85%
+
+    - alert: HighMemoryUsage
+      expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: Memória Alta
+        description: Uso acima de 85%
+
+    - alert: DiskSpaceLow
+      expr: (node_filesystem_avail_bytes / node_filesystem_size_bytes) * 100 < 10
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: Disco Baixo
+        description: Menos de 10% livre
+
+    - alert: NodeDown
+      expr: up{job="node-exporter"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: Node Offline
+        description: Node não responde
+
+  - name: kubernetes
+    rules:
+
+    - alert: PodRestarting
+      expr: increase(kube_pod_container_status_restarts_total[10m]) > 2
+      for: 1m
+      labels:
+        severity: warning
+      annotations:
+        summary: Pod Reiniciando
+        description: Reinícios excessivos
+
+    - alert: PodCrashLoop
+      expr: kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"} > 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: CrashLoopBackOff
+        description: Pod em falha contínua
+
+    - alert: PodPending
+      expr: kube_pod_status_phase{phase="Pending"} > 0
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: Pod Pending
+        description: Pod preso aguardando recursos
+
+    - alert: OOMKilled
+      expr: increase(kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}[10m]) > 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: OOMKilled
+        description: Container morreu por falta de memória
+
+  - name: prometheus
+    rules:
+
+    - alert: PrometheusDown
+      expr: up{job="prometheus"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: Prometheus Offline
+        description: Sem coleta de métricas
+
+    - alert: AlertmanagerDown
+      expr: up{job="alertmanager"} == 0
+      for: 1m
+      labels:
+        severity: critical
+      annotations:
+        summary: Alertmanager Offline
+        description: Alertas parados
